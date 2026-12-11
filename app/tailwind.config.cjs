@@ -18,6 +18,9 @@ module.exports = {
       animation: {
         shimmer: "shimmer 1.5s ease-in-out infinite",
       },
+      transitionTimingFunction: {
+        "out-expo": "var(--ease-out-expo)",
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

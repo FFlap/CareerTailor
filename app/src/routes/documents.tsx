@@ -129,7 +129,10 @@ function DocumentsContent() {
         favorite: review.favorite === true,
         thumbKey: `review:${review._id}`,
         thumbnail: review.fileUrl
-          ? () => renderPdfFirstPageToDataUrl(review.fileUrl)
+          ? async () => ({
+              dataUrl: await renderPdfFirstPageToDataUrl(review.fileUrl),
+              keep: true,
+            })
           : null,
         to: "/review/$reviewId" as const,
         params: { reviewId: review._id },

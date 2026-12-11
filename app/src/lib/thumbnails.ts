@@ -9,7 +9,8 @@
 
 const DB_NAME = "career-tailor-thumbnails";
 const STORE = "pages";
-const DB_VERSION = 1;
+// 2 cleared pages drawn before template icon fonts were loaded.
+const DB_VERSION = 2;
 /** Roughly a few megabytes of WebP at tile size. */
 const MAX_ENTRIES = 240;
 
@@ -37,12 +38,24 @@ function openDb(): Promise<IDBDatabase | null> {
     }
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        const store = db.createObjectStore(STORE, { keyPath: "key" });
-        store.createIndex("at", "at");
-      }
+      if (db.objectStoreNames.contains(STORE)) db.deleteObjectStore(STORE);
+      const store = db.createObjectStore(STORE, { keyPath: "key" });
+      store.createIndex("at", "at");
     };
-    request.onsuccess = () => resolve(request.result);
+    // A tab still on the previous version holds the database open and blocks
+    // the upgrade; run from memory this session rather than wait on it.
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      resolve(null);
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      // And step aside for a later version opened in another tab.
+      db.onversionchange = () => db.close();
+      if (blocked) db.close();
+      else resolve(db);
+    };
     // A blocked or disabled store is not worth reporting; rendering still works.
     request.onerror = () => resolve(null);
   });
@@ -107,10 +120,13 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** A drawn page; `keep: false` shows it this session without storing it. */
+export type Thumbnail = { dataUrl: string; keep: boolean };
+
 /** Cached first page for `key`, rendering it with `produce` on a miss. */
 export function getThumbnail(
   key: string,
-  produce: () => Promise<string>,
+  produce: () => Promise<Thumbnail>,
 ): Promise<string> {
   const cached = memory.get(key);
   if (cached) return Promise.resolve(cached);
@@ -124,9 +140,9 @@ export function getThumbnail(
       memory.set(key, stored);
       return stored;
     }
-    const dataUrl = await enqueue(produce);
+    const { dataUrl, keep } = await enqueue(produce);
     memory.set(key, dataUrl);
-    void writeStored(key, dataUrl);
+    if (keep) void writeStored(key, dataUrl);
     return dataUrl;
   })().finally(() => inFlight.delete(key));
 

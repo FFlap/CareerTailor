@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { getThumbnail } from "@/lib/thumbnails";
+import { getThumbnail, type Thumbnail } from "@/lib/thumbnails";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,7 +15,7 @@ export function PageThumbnail({
   className,
 }: {
   cacheKey: string;
-  produce: () => Promise<string>;
+  produce: () => Promise<Thumbnail>;
   shape: "resume" | "cover_letter" | "review";
   className?: string;
 }) {
