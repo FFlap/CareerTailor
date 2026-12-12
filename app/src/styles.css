@@ -37,6 +37,14 @@
     --ring: 222 47% 11%;
 
     --radius: 0.5rem;
+
+    /* The curve things arrive on, shared by onboarding and the landing page. */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+    /* Landing highlighter, sized to cover the letters from ascender to descender. */
+    --lp-marker: rgb(253 224 71 / 0.75);
+    --lp-marker-size: 0.94em;
+    --lp-marker-at: 90%;
   }
 
   .dark {
@@ -178,12 +186,12 @@
 
 
   .ob-rise {
-    animation: ob-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-rise 520ms var(--ease-out-expo) both;
     animation-delay: calc(var(--i, 0) * 55ms + var(--delay, 0ms));
   }
 
   .ob-rise-back {
-    animation: ob-rise-back 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-rise-back 520ms var(--ease-out-expo) both;
     animation-delay: calc(var(--i, 0) * 55ms + var(--delay, 0ms));
   }
 
@@ -198,13 +206,13 @@
 
   .ob-rule {
     transform-origin: left center;
-    animation: ob-rule 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-rule 700ms var(--ease-out-expo) both;
     animation-delay: var(--delay, 0ms);
   }
 
   .ob-letter {
     display: inline-block;
-    animation: ob-letter 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-letter 620ms var(--ease-out-expo) both;
     animation-delay: calc(var(--i, 0) * 34ms + var(--delay, 0ms));
   }
 
@@ -212,7 +220,7 @@
   .ob-check path {
     stroke-dasharray: 24;
     stroke-dashoffset: 24;
-    animation: ob-draw 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: ob-draw 340ms var(--ease-out-expo) forwards;
   }
 
 
@@ -223,7 +231,7 @@
   }
 
   .ob-page-in {
-    animation: ob-page-in 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-page-in 900ms var(--ease-out-expo) both;
     animation-delay: var(--delay, 0ms);
   }
 
@@ -233,7 +241,7 @@
   }
 
   .ob-count {
-    animation: ob-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ob-rise 420ms var(--ease-out-expo) both;
     animation-delay: calc(var(--i, 0) * 90ms);
   }
 
@@ -298,10 +306,10 @@
 
   .ob-spotlight {
     transition:
-      top 420ms cubic-bezier(0.16, 1, 0.3, 1),
-      left 420ms cubic-bezier(0.16, 1, 0.3, 1),
-      width 420ms cubic-bezier(0.16, 1, 0.3, 1),
-      height 420ms cubic-bezier(0.16, 1, 0.3, 1);
+      top 420ms var(--ease-out-expo),
+      left 420ms var(--ease-out-expo),
+      width 420ms var(--ease-out-expo),
+      height 420ms var(--ease-out-expo);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -325,6 +333,200 @@
 
     .ob-spotlight {
       transition: none;
+    }
+  }
+
+  /* Landing page. Same curve as onboarding so the product moves one way. */
+  .lp-word {
+    display: inline-block;
+    animation: lp-rise 900ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--i, 0) * 70ms + var(--delay, 0ms));
+  }
+
+  .lp-fade {
+    animation: lp-rise 900ms var(--ease-out-expo) both;
+    animation-delay: var(--delay, 0ms);
+  }
+
+  /* A highlighter stroke, the mark a jobseeker leaves on a posting. */
+  .lp-mark {
+    background-image: linear-gradient(var(--lp-marker), var(--lp-marker));
+    background-repeat: no-repeat;
+    background-position: 0 var(--lp-marker-at);
+    background-size: 100% var(--lp-marker-size);
+    /* The stroke runs a little past the first and last letter without moving them. */
+    padding-inline: 0.08em;
+    margin-inline: -0.08em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  /* Dimmed on a dark page so the light text on it stays readable. */
+  .dark {
+    --lp-marker: rgb(250 204 21 / 0.35);
+  }
+
+  /* Its own delay: a plain --delay would be inherited by the words inside it. */
+  .lp-mark-in {
+    animation: lp-mark 1000ms var(--ease-out-expo) both;
+    animation-delay: var(--mark-delay, 0ms);
+  }
+
+  /* Sweeps once its section scrolls in; static if it never had to. */
+  [data-reveal="in"] .lp-mark-reveal {
+    animation: lp-mark 1000ms var(--ease-out-expo) both;
+    animation-delay: 450ms;
+  }
+
+  /* Hero: pages dealt from one stack into a fan, centre page first. */
+  .lp-fan {
+    --spread: 25vw;
+  }
+
+  .lp-fan-page {
+    transform: translate3d(calc(var(--slot) * var(--spread)), calc(var(--lift) * 1.75rem), 0)
+      rotate(calc(var(--slot) * 4deg));
+    animation: lp-deal 1400ms var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--lift) * 120ms + 450ms);
+  }
+
+  @media (min-width: 640px) {
+    .lp-fan {
+      --spread: 150px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .lp-fan {
+      --spread: 155px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .lp-fan {
+      --spread: 200px;
+    }
+  }
+
+  /* Leans back below the fold and settles flat as it arrives. */
+  .lp-tilt {
+    transform-origin: 50% 0;
+  }
+
+  /* Set by useReveal only on elements still below the fold at hydration. */
+  [data-reveal="out"] {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+
+  [data-reveal="in"] {
+    transition:
+      opacity 700ms ease-out,
+      transform 900ms var(--ease-out-expo);
+    transition-delay: var(--delay, 0ms);
+  }
+
+  .lp-tilt[data-reveal="out"] {
+    transform: perspective(1800px) translate3d(0, 48px, 0) rotateX(14deg) scale(0.96);
+  }
+
+  .lp-tilt[data-reveal="in"] {
+    transition-duration: 700ms, 1400ms;
+  }
+
+  /* Keyboard focus can land in a section before it scrolls far enough to fade in. */
+  [data-reveal="out"]:focus-within {
+    opacity: 1;
+    transform: none;
+  }
+
+  .lp-progress {
+    transform-origin: left center;
+    animation: ob-rule var(--duration, 5000ms) linear both;
+  }
+
+  /* Overflow and padding live here, not in utilities, so the still rules below win. */
+  .lp-marquee-frame {
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  }
+
+  .lp-marquee {
+    padding-right: 1.5rem;
+    animation: lp-marquee 70s linear infinite;
+  }
+
+  .lp-marquee:hover {
+    animation-play-state: paused;
+  }
+
+  /* Stopped: a plain scrolling row that starts on the page column. */
+  [data-still] .lp-marquee-frame {
+    mask-image: none;
+    overflow-x: auto;
+  }
+
+  [data-still] .lp-marquee {
+    animation: none;
+    padding-inline: 1.25rem;
+  }
+
+  @media (min-width: 640px) {
+    [data-still] .lp-marquee {
+      padding-inline: max(2rem, calc((100% - 72rem) / 2 + 2rem));
+    }
+  }
+
+  @keyframes lp-rise {
+    from { opacity: 0; transform: translate3d(0, 0.5em, 0); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes lp-mark {
+    from { background-size: 0% var(--lp-marker-size); }
+  }
+
+  @keyframes lp-deal {
+    from { opacity: 0; transform: translate3d(0, 5rem, 0) scale(0.94); }
+  }
+
+  @keyframes lp-marquee {
+    to { transform: translate3d(calc(-100% / 3), 0, 0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lp-word,
+    .lp-fade,
+    .lp-mark-in,
+    .lp-fan-page,
+    .lp-progress,
+    .lp-marquee {
+      animation: none;
+    }
+
+    [data-reveal="in"] .lp-mark-reveal {
+      animation: none;
+    }
+
+    [data-reveal="out"],
+    .lp-tilt[data-reveal="out"] {
+      opacity: 1;
+      transform: none;
+    }
+
+    .lp-marquee-frame {
+      mask-image: none;
+      overflow-x: auto;
+    }
+
+    .lp-marquee {
+      padding-inline: 1.25rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) and (min-width: 640px) {
+    .lp-marquee {
+      padding-inline: max(2rem, calc((100% - 72rem) / 2 + 2rem));
     }
   }
 }

@@ -4,11 +4,14 @@ import {
 } from "../../../convex/lib/templates";
 
 import {
-  CJK_FONT_URLS,
-  CJK_RANGE,
   CORE_FONT_URLS,
+  fetchFontExtras,
+  fontExtrasFor,
   normalizeTypstSource,
+  type FontExtra,
 } from "./fontSet";
+
+import type { Thumbnail } from "../thumbnails";
 
 import modernCvProfilePngUrl from "../../../templates/modern-cv/profile.png?url";
 import neatCvProfilePngUrl from "../../../templates/neat-cv/profile.png?url";
@@ -101,27 +104,34 @@ function getTemplateMeta(input: RenderInput): TemplateMeta {
 }
 
 let compilerPromise: Promise<TypstCompilerBundle> | null = null;
-let compilerCarriesCjk = false;
+let compilerExtras = new Set<FontExtra>();
+// Faces downloaded this session, kept so a rebuild for a new set never
+// depends on re-downloading one that already worked.
+const loadedExtras = new Map<FontExtra, Uint8Array[]>();
+// Faces whose download failed this session; documents render without them
+// rather than rebuilding the compiler on every edit to retry.
+const unreachableExtras = new Set<FontExtra>();
 let compilerMutex: Promise<void> = Promise.resolve();
 let rendererPromise: Promise<TypstRendererBundle> | null = null;
 let rendererMutex: Promise<void> = Promise.resolve();
 
 async function getTypstCompilerBundle(
-  needsCjk = false,
+  needed: FontExtra[] = [],
 ): Promise<TypstCompilerBundle> {
-  // A CJK document arriving at a compiler built without those faces is the one
-  // case worth paying for the second build; from then on it carries them.
-  if (needsCjk && !compilerCarriesCjk) compilerPromise = null;
+  // Fonts are fixed when the compiler is built, so a document needing faces it
+  // lacks (CJK, template icons) pays for one rebuild; from then on it carries them.
+  if (needed.some((extra) => !compilerExtras.has(extra))) compilerPromise = null;
 
   if (!compilerPromise) {
-    compilerCarriesCjk = needsCjk;
-    const fontUrls = needsCjk
-      ? [...CORE_FONT_URLS, ...CJK_FONT_URLS]
-      : CORE_FONT_URLS;
+    const carrying = new Set([...compilerExtras, ...needed]);
+    compilerExtras = carrying;
     const pending = (async () => {
       if (typeof window === "undefined") {
         throw new Error("Typst client renderer can only run in the browser.");
       }
+      const extraFonts = fetchFontExtras(
+        [...carrying].filter((extra) => !loadedExtras.has(extra)),
+      );
 
       const typstModule = await import("@myriaddreamin/typst.ts");
       const compilerModule = await import("@myriaddreamin/typst.ts/compiler");
@@ -138,15 +148,32 @@ async function getTypstCompilerBundle(
         await import("@myriaddreamin/typst-ts-web-compiler/wasm?url")
       ).default as string;
 
+      const { loaded, failed } = await extraFonts;
+      const fonts = [...carrying].flatMap(
+        (extra) => loaded.get(extra) ?? loadedExtras.get(extra) ?? [],
+      );
+
       await compiler.init({
         getWrapper: () => import("@myriaddreamin/typst-ts-web-compiler"),
         getModule: () => wasmUrl,
         beforeBuild: [
-          optionsInit.loadFonts(fontUrls, { assets: false }),
+          optionsInit.loadFonts([...CORE_FONT_URLS, ...fonts], {
+            assets: false,
+          }),
           optionsInit.withAccessModel(accessModel),
           optionsInit.withPackageRegistry(packageRegistry),
         ],
       });
+
+      // Only once the build works, so a failed build retries every set.
+      for (const [extra, faces] of loaded) loadedExtras.set(extra, faces);
+      if (failed.length) {
+        console.warn(`Typst: rendering without ${failed.join(", ")} fonts.`);
+      }
+      for (const extra of failed) {
+        unreachableExtras.add(extra);
+        carrying.delete(extra);
+      }
 
       return {
         compiler,
@@ -158,7 +185,7 @@ async function getTypstCompilerBundle(
     void pending.catch(() => {
       if (compilerPromise === pending) {
         compilerPromise = null;
-        compilerCarriesCjk = false;
+        compilerExtras = new Set();
       }
     });
   }
@@ -221,6 +248,16 @@ async function withRendererLock<T>(task: () => Promise<T>) {
   }
 }
 
+/** Extra faces a document reaches, through its own source or its template's files. */
+function fontExtrasOf(input: RenderInput) {
+  const templateTyp = (getTemplateMeta(input).assets || [])
+    .filter((asset) => asset.endsWith(".typ"))
+    .map((asset) => ASSET_TEXTS[asset] ?? "");
+  return fontExtrasFor(
+    [normalizeTypstSource(input.source), ...templateTyp].join("\n"),
+  );
+}
+
 async function compileTypst(
   input: RenderInput,
   format: "pdf" | "vector",
@@ -236,7 +273,9 @@ async function compileTypst(
 
   return await withCompilerLock(async () => {
     const { compiler, accessModel, CompileFormatEnum } =
-      await getTypstCompilerBundle(CJK_RANGE.test(source));
+      await getTypstCompilerBundle(
+        fontExtrasOf(input).filter((extra) => !unreachableExtras.has(extra)),
+      );
     const compileFormat =
       format === "pdf" ? CompileFormatEnum.pdf : CompileFormatEnum.vector;
 
@@ -394,7 +433,7 @@ export function watchTypstPreview(container: HTMLElement): () => void {
  */
 export async function renderTypstFirstPageToDataUrl(
   input: RenderInput & { pixelPerPt?: number },
-): Promise<string> {
+): Promise<Thumbnail> {
   if (typeof document === "undefined") {
     throw new Error("Thumbnails can only be rendered in the browser.");
   }
@@ -415,7 +454,11 @@ export async function renderTypstFirstPageToDataUrl(
     });
     const canvas = host.querySelector("canvas");
     if (!canvas) throw new Error("Typst produced no page.");
-    return canvas.toDataURL("image/webp", 0.82);
+    return {
+      dataUrl: canvas.toDataURL("image/webp", 0.82),
+      // Drawn without a face it needs: fine to show, wrong to keep.
+      keep: !fontExtrasOf(input).some((extra) => unreachableExtras.has(extra)),
+    };
   } finally {
     host.remove();
   }

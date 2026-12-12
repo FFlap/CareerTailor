@@ -20,7 +20,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { FetchPackageRegistry } from "@myriaddreamin/typst.ts/fs/package";
 
 import { COVER_TEMPLATES, RESUME_TEMPLATES } from "../convex/lib/templates";
-import { CORE_FONT_URLS, normalizeTypstSource } from "../src/lib/typst/fontSet";
+import {
+  CORE_FONT_URLS,
+  fetchFontExtras,
+  fontExtrasFor,
+  normalizeTypstSource,
+} from "../src/lib/typst/fontSet";
 
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(appRoot, "src", "generated", "template-previews");
@@ -76,6 +81,17 @@ async function renderAll() {
       readFileSync(join(appRoot, "node_modules/@myriaddreamin", pkg, "pkg", file)),
     );
 
+  const extras = Object.values(GALLERY).flatMap((meta) =>
+    [meta.entryPath, ...meta.assets]
+      .filter((file) => file.endsWith(".typ"))
+      .flatMap((file) => fontExtrasFor(readTemplate(file).toString("utf8"))),
+  );
+  // Checked here so a CDN hiccup can't write previews full of missing glyphs.
+  const { loaded, failed } = await fetchFontExtras([...new Set(extras)]);
+  if (failed.length) {
+    throw new Error(`Could not download the ${failed.join(", ")} fonts.`);
+  }
+
   const accessModel = new MemoryAccessModel();
   const compiler = createTypstCompiler();
   await compiler.init({
@@ -83,7 +99,9 @@ async function renderAll() {
     getModule: () =>
       wasmOf("typst-ts-web-compiler", "typst_ts_web_compiler_bg.wasm") as any,
     beforeBuild: [
-      optionsInit.loadFonts(CORE_FONT_URLS, { assets: false }),
+      optionsInit.loadFonts([...CORE_FONT_URLS, ...[...loaded.values()].flat()], {
+        assets: false,
+      }),
       optionsInit.withAccessModel(accessModel),
       optionsInit.withPackageRegistry(new NodePackageRegistry(accessModel)),
     ],

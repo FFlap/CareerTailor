@@ -3,6 +3,7 @@ import { Star } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { PageSkeleton, PageThumbnail } from "@/components/PageThumbnail";
+import type { Thumbnail } from "@/lib/thumbnails";
 import { cn } from "@/lib/utils";
 
 /** One document as it prints, plus what the caption has to say about it. */
@@ -17,7 +18,7 @@ export type DocumentEntry = {
   /** Changes when the document does, so an edit retires its own thumbnail. */
   thumbKey: string;
   /** Absent when an upload has no stored file to draw from. */
-  thumbnail: (() => Promise<string>) | null;
+  thumbnail: (() => Promise<Thumbnail>) | null;
   to: "/editor/$documentId" | "/review/$reviewId";
   params: any;
 };

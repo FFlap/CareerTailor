@@ -11,7 +11,7 @@ describe('getThumbnail', () => {
     let calls = 0
     const produce = async () => {
       calls += 1
-      return `data:image/webp;base64,${calls}`
+      return { dataUrl: `data:image/webp;base64,${calls}`, keep: true }
     }
 
     const first = await getThumbnail('once', produce)
@@ -26,7 +26,7 @@ describe('getThumbnail', () => {
     const produce = async () => {
       calls += 1
       await new Promise((resolve) => setTimeout(resolve, 5))
-      return 'data:image/webp;base64,shared'
+      return { dataUrl: 'data:image/webp;base64,shared', keep: true }
     }
 
     const results = await Promise.all([
@@ -47,7 +47,7 @@ describe('getThumbnail', () => {
       peak = Math.max(peak, active)
       await new Promise((resolve) => setTimeout(resolve, 5))
       active -= 1
-      return 'data:image/webp;base64,queued'
+      return { dataUrl: 'data:image/webp;base64,queued', keep: true }
     }
 
     await Promise.all(
@@ -64,7 +64,10 @@ describe('getThumbnail', () => {
     await expect(failed).rejects.toThrow('compile failed')
 
     await expect(
-      getThumbnail('after-broken', async () => 'data:image/webp;base64,ok'),
+      getThumbnail('after-broken', async () => ({
+        dataUrl: 'data:image/webp;base64,ok',
+        keep: true,
+      })),
     ).resolves.toBe('data:image/webp;base64,ok')
   })
 })
